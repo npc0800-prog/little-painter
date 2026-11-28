@@ -56,6 +56,15 @@
   .card .name { font-size: 22px; font-weight: 700; }
   .card .star { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; }
 
+  .hub {
+    display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 0 18px 0 12px; border-radius: 18px;
+    background: var(--soft); color: var(--ink); text-decoration: none; font-weight: 800; font-size: 18px;
+    box-shadow: 0 4px 0 #f0c890; transition: transform .08s;
+  }
+  .hub:active { transform: translateY(3px); box-shadow: 0 1px 0 #f0c890; }
+  .hub:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
+  .hub svg { width: 24px; height: 24px; }
+  .hub-row { max-width: 1000px; margin: 0 auto 4px; }
   /* ---------- 著色頁 ---------- */
   #paint {
     height: 100%; display: grid; gap: 12px;
@@ -132,6 +141,7 @@
 <body>
 
 <section id="home">
+  <div class="hub-row"><a class="hub" href="/" aria-label="回遊戲目錄"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2.5"/><rect x="13" y="3" width="8" height="8" rx="2.5"/><rect x="3" y="13" width="8" height="8" rx="2.5"/><rect x="13" y="13" width="8" height="8" rx="2.5"/></svg><span>遊戲目錄</span></a></div>
   <header class="home-head">
     <h1><span>小</span><span>小</span><span>畫</span><span>家</span></h1>
     <p>選一隻動物，幫牠塗上顏色</p>
