@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-title" content="小小畫家">
 <meta name="theme-color" content="#fff4e0">
 <title>小小畫家</title>
+<script src="/buddy.js"></script>
 <style>
   /* 版面：首頁是動物卡片；著色頁 = 上方工具列、中間正方形畫紙、顏料盤（直放在下面、橫放在右邊）
      刻意只做一種明亮的「畫室」配色，給小朋友用，不跟隨深色模式 */
@@ -74,6 +75,7 @@
   .hub:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
   .hub svg { width: 24px; height: 24px; }
   .hub-row { max-width: 1000px; margin: 0 auto 4px; }
+  .buddy-slot { display: flex; justify-content: center; margin-top: 12px; min-height: 52px; }
   /* ---------- 著色頁 ---------- */
   #paint {
     height: 100%; display: grid; gap: 12px;
@@ -154,6 +156,7 @@
   <header class="home-head">
     <h1><span>小</span><span>小</span><span>畫</span><span>家</span></h1>
     <p>選一張圖，幫它塗上顏色</p>
+    <div class="buddy-slot" data-buddy></div>
   </header>
   <div class="tabs" id="tabs" role="tablist"></div>
   <div class="cards" id="cards"></div>
@@ -904,7 +907,7 @@ function setFill(i, c, record = true) {
 }
 function afterChange() {
   const done = isComplete();
-  if (done && !st.done) cheer();
+  if (done && !st.done) { cheer(); if (window.Buddy) Buddy.add(3); }
   st.done = done;
   save();
 }
