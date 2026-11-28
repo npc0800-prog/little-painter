@@ -155,14 +155,7 @@
     <h1><span>小</span><span>小</span><span>畫</span><span>家</span></h1>
     <p>選一張圖，幫它塗上顏色</p>
   </header>
-  <div class="tabs" role="tablist">
-    <button class="tab" data-kind="animal" role="tab" aria-label="動物">
-      <svg viewBox="0 0 48 48" aria-hidden="true"><g fill="currentColor"><ellipse cx="24" cy="32" rx="11" ry="9"/><ellipse cx="11" cy="21" rx="5" ry="6"/><ellipse cx="37" cy="21" rx="5" ry="6"/><ellipse cx="18" cy="11" rx="5" ry="6"/><ellipse cx="30" cy="11" rx="5" ry="6"/></g></svg><span>動物</span>
-    </button>
-    <button class="tab" data-kind="vehicle" role="tab" aria-label="交通工具">
-      <svg viewBox="0 0 48 48" aria-hidden="true" fill="currentColor"><path d="M13 22l5-9h12l5 9h4a4 4 0 0 1 4 4v8H5v-8a4 4 0 0 1 4-4z"/><circle cx="14" cy="35" r="5" fill="#fff" stroke="currentColor" stroke-width="3"/><circle cx="34" cy="35" r="5" fill="#fff" stroke="currentColor" stroke-width="3"/></svg><span>交通工具</span>
-    </button>
-  </div>
+  <div class="tabs" id="tabs" role="tablist"></div>
   <div class="cards" id="cards"></div>
 </section>
 
@@ -504,9 +497,192 @@ const VEHICLES = [
     ],
     eyes: [], lines: [] },
 ];
+/* ===== 自然風景（每張都有可以塗的天空） ===== */
+function band(cx, cy, r1, r2) {                // 彩虹的一條：半圓環
+  return `M${cx - r1} ${cy} A${r1} ${r1} 0 0 1 ${cx + r1} ${cy} L${cx + r2} ${cy} A${r2} ${r2} 0 0 0 ${cx - r2} ${cy} Z`;
+}
+function wedge(cx, cy, r, a0, a1) {            // 橘子瓣
+  const p = a => `${(cx + r * Math.cos(a)).toFixed(1)} ${(cy + r * Math.sin(a)).toFixed(1)}`;
+  return `M${cx} ${cy} L${p(a0)} A${r} ${r} 0 0 1 ${p(a1)} Z`;
+}
+const SKY = R(0, 0, 400, 400, 0);
+const SCENERY = [
+  { id: "rainbow", name: "彩虹",
+    parts: [
+      SKY, C(350, 62, 30),
+      ...[180, 162, 144, 126, 108, 90].map(r => P(band(200, 290, r, r - 18))),   // 彩虹 6 條
+      P(cloud(66, 306, 1.45)), P(cloud(334, 306, 1.45)),
+      P("M0 330 C80 300 160 310 220 326 C280 342 340 318 400 312 L400 400 L0 400 Z"),   // 草地
+      C(96, 364, 14), C(96, 364, 6), C(306, 372, 14), C(306, 372, 6),            // 小花
+    ],
+    eyes: [], lines: ["M140 64 q10 -10 20 0 q10 -10 20 0", "M210 40 q8 -8 16 0 q8 -8 16 0"],
+    def: ["#bfe6ff", "#ffd93d", "#ff4d4d", "#ff9f1c", "#ffd93d", "#2bb673", "#3a7bff", "#a066e8", "#ffffff", "#ffffff", "#a3e048", "#ff8fb8", "#ffd93d", "#ff8fb8", "#ffd93d"] },
+
+  { id: "mountain", name: "高山",
+    parts: [
+      SKY, C(322, 78, 36), P(cloud(110, 104, 1)),
+      G("30,310 170,110 310,310"), G("170,110 140,154 155,146 170,160 185,146 200,154"),   // 後面的山、山頂的雪
+      G("150,320 282,150 414,320"), G("282,150 251,190 266,182 282,196 298,182 313,190"),
+      P("M0 300 C100 286 300 318 400 298 L400 400 L0 400 Z"),                     // 草地
+      P("M196 400 C206 372 244 352 234 312 L254 310 C266 350 238 374 246 400 Z"), // 小河
+      R(72, 326, 14, 34, 3), G("79,262 46,334 112,334"),                          // 樹
+      R(318, 336, 14, 34, 3), G("325,274 292,346 358,346"),
+    ],
+    eyes: [], lines: ["M210 60 q10 -10 20 0 q10 -10 20 0"],
+    def: ["#bfe6ff", "#ffd93d", "#ffffff", "#a3adb8", "#ffffff", "#a8693a", "#ffffff", "#a3e048", "#5ad1f5", "#a8693a", "#2bb673", "#a8693a", "#2bb673"] },
+
+  { id: "beach", name: "海邊",
+    parts: [
+      SKY, C(78, 78, 34), P(cloud(296, 96, 1)),
+      R(-10, 214, 420, 110, 0),                                                    // 海
+      P("M0 300 C120 280 260 312 400 288 L400 400 L0 400 Z"),                     // 沙灘
+      P("M300 384 C294 330 300 280 316 230 L330 234 C316 282 312 330 320 384 Z"), // 椰子樹幹
+      P("M322 228 C290 200 252 206 238 224 C268 214 296 220 322 228 Z"),          // 葉子
+      P("M322 228 C352 196 388 202 398 222 C370 212 346 218 322 228 Z"),
+      P("M322 228 C298 244 280 270 284 294 C296 268 308 248 322 228 Z"),
+      P("M322 228 C348 242 366 268 364 294 C352 268 340 248 322 228 Z"),
+      C(314, 238, 9), C(332, 240, 9),                                              // 椰子
+      G(starPts(110, 350, 24)), C(200, 352, 22),                                   // 海星、球
+    ],
+    eyes: [], lines: ["M30 250 q15 -10 30 0 t30 0", "M140 278 q15 -10 30 0 t30 0", "M220 246 q15 -10 30 0 t30 0", "M170 60 q10 -10 20 0 q10 -10 20 0"],
+    def: ["#bfe6ff", "#ffd93d", "#ffffff", "#3a7bff", "#ffd3b0", "#a8693a", "#2bb673", "#2bb673", "#a3e048", "#a3e048", "#a8693a", "#a8693a", "#ff9f1c", "#ff4d4d"] },
+
+  { id: "garden", name: "花園",
+    parts: [
+      SKY, C(340, 70, 30),
+      P("M0 300 C100 284 300 316 400 294 L400 400 L0 400 Z"),
+      R(96, 196, 8, 124, 4), E(120, 262, 20, 9, -30), P(scallop(100, 190, 28, 6, 26)), C(100, 190, 15),
+      R(196, 156, 8, 164, 4), E(176, 246, 20, 9, 30), P(scallop(200, 150, 32, 8, 24)), C(200, 150, 17),
+      R(296, 206, 8, 114, 4), E(320, 272, 20, 9, -30), P(scallop(300, 200, 26, 5, 30)), C(300, 200, 13),
+      E(250, 88, 15, 21, -20), E(276, 88, 15, 21, 20), E(263, 92, 5, 17),         // 蝴蝶
+    ],
+    eyes: [], lines: ["M260 76 q-6 -14 -14 -16", "M266 76 q6 -14 14 -16"],
+    def: ["#bfe6ff", "#ffd93d", "#a3e048", "#2bb673", "#2bb673", "#ff4d4d", "#ffd93d", "#2bb673", "#2bb673", "#ff8fb8", "#ff9f1c", "#2bb673", "#2bb673", "#a066e8", "#ffd93d", "#ff9f1c", "#ff9f1c", "#3a3a3a"] },
+
+  { id: "tree", name: "大樹",
+    parts: [
+      SKY, P(cloud(80, 90, 1)), P(cloud(320, 70, 0.8)),
+      P("M176 340 L188 226 L212 226 L226 340 Z"),                                 // 樹幹
+      P("M0 322 C120 300 280 334 400 312 L400 400 L0 400 Z"),                     // 草地
+      P(scallop(200, 166, 90, 9, 24)),                                             // 樹葉
+      C(158, 146, 12), C(236, 126, 12), C(200, 192, 12), C(258, 190, 12), C(146, 206, 12),   // 果子
+      E(201, 300, 8, 12),                                                          // 樹洞
+    ],
+    eyes: [], lines: ["M150 380 l6 -14 l6 14", "M270 372 l6 -14 l6 14"],
+    def: ["#bfe6ff", "#ffffff", "#ffffff", "#a8693a", "#a3e048", "#2bb673", "#ff4d4d", "#ff4d4d", "#ff4d4d", "#ff4d4d", "#ff4d4d", "#3a3a3a"] },
+
+  { id: "night", name: "星空",
+    parts: [
+      SKY,
+      P("M300 40 A72 72 0 1 0 362 150 A58 58 0 1 1 300 40 Z"),                    // 月亮
+      G(starPts(70, 70, 20)), G(starPts(170, 120, 14)), G(starPts(120, 200, 16)), G(starPts(240, 50, 12)), G(starPts(330, 220, 15)),
+      P("M0 300 C90 236 200 248 290 330 L290 400 L0 400 Z"),                      // 山丘
+      P("M150 400 C200 318 320 286 400 296 L400 400 Z"),
+      R(76, 256, 12, 30, 3), C(82, 240, 26),                                       // 小樹
+    ],
+    eyes: [], lines: [],
+    def: ["#2c3d6e", "#ffd93d", "#ffd93d", "#ffd93d", "#ffd93d", "#ffd93d", "#ffd93d", "#2bb673", "#a3e048", "#a8693a", "#2bb673"] },
+];
+
+/* ===== 水果 ===== */
+const FRUITS = [
+  { id: "apple", name: "蘋果",
+    parts: [
+      P("M194 124 C192 92 198 72 212 60 L222 68 C210 82 204 100 206 124 Z"),      // 梗
+      P("M212 86 C238 54 284 58 294 72 C268 94 236 98 212 86 Z"),                 // 葉子
+      P("M200 122 C150 82 70 112 80 212 C90 302 150 352 200 332 C250 352 310 302 320 212 C330 112 250 82 200 122 Z"),
+      C(138, 244, 16), C(262, 244, 16),                                            // 臉頰
+    ],
+    eyes: [[164, 206, 10, 13], [236, 206, 10, 13]], lines: ["M180 248 Q200 266 220 248"],
+    def: ["#a8693a", "#2bb673", "#ff4d4d", "#ff8fb8", "#ff8fb8"] },
+
+  { id: "banana", name: "香蕉",
+    parts: [
+      P("M100 140 C112 250 214 310 320 278 C334 274 334 258 320 258 C226 274 154 226 132 132 Z"),
+      P("M96 150 C100 270 200 345 314 318 C328 315 328 300 314 299 C210 312 140 252 128 146 Z"),
+      P("M92 158 C86 286 182 372 300 356 C314 354 314 340 300 340 C196 344 132 276 124 156 Z"),
+      C(324, 268, 8), C(318, 308, 8), C(304, 348, 8),                              // 香蕉尾巴
+      P("M86 118 L126 110 L134 160 L94 168 Z"),                                    // 蒂頭
+    ],
+    eyes: [], lines: [],
+    def: ["#ffd93d", "#ffd93d", "#ffd93d", "#a8693a", "#a8693a", "#a8693a", "#a3e048"] },
+
+  { id: "watermelon", name: "西瓜",
+    parts: [
+      P("M40 190 A160 160 0 0 0 360 190 Z"),                                       // 綠色外皮
+      P("M58 190 A142 142 0 0 0 342 190 Z"),                                       // 白色那層
+      P("M74 190 A126 126 0 0 0 326 190 Z"),                                       // 紅色果肉
+    ],
+    eyes: [], lines: [],
+    dots: [[150, 230, 5, 8], [200, 245, 5, 8], [250, 230, 5, 8], [115, 240, 5, 8], [285, 240, 5, 8], [165, 280, 5, 8], [235, 280, 5, 8], [200, 305, 5, 8]],
+    def: ["#2bb673", "#f2fbd8", "#ff4d4d"] },
+
+  { id: "grape", name: "葡萄",
+    parts: [
+      P("M196 72 C198 52 210 40 224 34 L230 42 C218 50 210 60 208 76 Z"),          // 梗
+      P("M212 64 C238 32 290 38 302 58 C274 82 238 86 212 64 Z"),                 // 葉子
+      ...[[112, 110], [170, 110], [228, 110], [286, 110], [141, 160], [199, 160], [257, 160], [170, 210], [228, 210], [199, 260]].map(([x, y]) => C(x, y, 30)),
+    ],
+    eyes: [], lines: [],
+    def: ["#a8693a", "#2bb673", "#a066e8", "#a066e8", "#a066e8", "#a066e8", "#a066e8", "#a066e8", "#a066e8", "#a066e8", "#a066e8", "#a066e8"] },
+
+  { id: "strawberry", name: "草莓",
+    parts: [
+      R(194, 52, 12, 34, 5),                                                       // 梗
+      P("M200 330 C120 290 80 200 100 150 C120 110 170 120 200 130 C230 120 280 110 300 150 C320 200 280 290 200 330 Z"),
+      G("200,150 170,120 140,128 160,104 140,86 176,92 200,70 224,92 260,86 240,104 260,128 230,120"),   // 葉子
+    ],
+    eyes: [], lines: [],
+    dots: [[160, 180, 4, 6], [200, 175, 4, 6], [240, 180, 4, 6], [140, 220, 4, 6], [180, 222, 4, 6], [220, 222, 4, 6], [260, 220, 4, 6], [165, 262, 4, 6], [205, 266, 4, 6], [240, 262, 4, 6], [200, 302, 4, 6]],
+    def: ["#2bb673", "#ff4d4d", "#2bb673"] },
+
+  { id: "pineapple", name: "鳳梨",
+    parts: [
+      P("M190 165 C156 158 128 140 112 118 C142 126 170 140 190 165 Z"),          // 葉子
+      P("M210 165 C244 158 272 140 288 118 C258 126 230 140 210 165 Z"),
+      P("M196 160 C166 140 146 110 140 80 C164 100 184 124 196 160 Z"),
+      P("M204 160 C234 140 254 110 260 80 C236 100 216 124 204 160 Z"),
+      P("M200 160 C186 120 190 80 200 50 C210 80 214 120 200 160 Z"),
+      E(200, 262, 88, 108),                                                        // 鳳梨
+    ],
+    eyes: [],
+    lines: [[170, 200], [230, 200], [140, 245], [200, 245], [260, 245], [170, 290], [230, 290], [170, 335], [230, 335]]
+      .map(([x, y]) => `M${x - 8} ${y - 8} L${x + 8} ${y + 8} M${x + 8} ${y - 8} L${x - 8} ${y + 8}`),
+    def: ["#2bb673", "#2bb673", "#a3e048", "#a3e048", "#2bb673", "#ffd93d"] },
+
+  { id: "orange", name: "橘子",
+    parts: [
+      C(140, 226, 90),                                                             // 整顆橘子
+      P("M150 136 C160 106 196 96 214 106 C200 132 176 142 150 136 Z"),           // 葉子
+      C(278, 272, 82), C(278, 272, 68),                                            // 切開的橘子
+      ...[...Array(8).keys()].map(k => P(wedge(278, 272, 60, k * Math.PI / 4 + 0.07, (k + 1) * Math.PI / 4 - 0.07))),
+    ],
+    eyes: [], lines: [],
+    def: ["#ff9f1c", "#2bb673", "#ff9f1c", "#ffe9c4", "#ffb347", "#ffb347", "#ffb347", "#ffb347", "#ffb347", "#ffb347", "#ffb347", "#ffb347"] },
+
+  { id: "cherry", name: "櫻桃",
+    parts: [
+      P("M218 80 C190 120 150 200 142 254 L152 255 C160 205 198 126 226 86 Z"),   // 梗
+      P("M222 80 C240 140 262 220 268 272 L278 271 C272 218 250 136 230 82 Z"),
+      P("M222 82 C250 50 300 54 312 72 C284 96 250 100 222 82 Z"),                 // 葉子
+      C(140, 290, 52), C(272, 306, 52),                                            // 櫻桃
+    ],
+    eyes: [], lines: [],
+    def: ["#2bb673", "#2bb673", "#2bb673", "#ff4d4d", "#ff4d4d"] },
+];
+
+/* 首頁的分頁 */
+const KINDS = [
+  { id: "animal", name: "動物", icon: `<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="currentColor"><ellipse cx="24" cy="32" rx="11" ry="9"/><ellipse cx="11" cy="21" rx="5" ry="6"/><ellipse cx="37" cy="21" rx="5" ry="6"/><ellipse cx="18" cy="11" rx="5" ry="6"/><ellipse cx="30" cy="11" rx="5" ry="6"/></g></svg>` },
+  { id: "vehicle", name: "交通工具", icon: `<svg viewBox="0 0 48 48" aria-hidden="true" fill="currentColor"><path d="M13 22l5-9h12l5 9h4a4 4 0 0 1 4 4v8H5v-8a4 4 0 0 1 4-4z"/><circle cx="14" cy="35" r="5" fill="#fff" stroke="currentColor" stroke-width="3"/><circle cx="34" cy="35" r="5" fill="#fff" stroke="currentColor" stroke-width="3"/></svg>` },
+  { id: "scenery", name: "風景", icon: `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"><path d="M5 36a19 19 0 0 1 38 0"/><path d="M12 36a12 12 0 0 1 24 0"/><path d="M19 36a5 5 0 0 1 10 0"/></svg>` },
+  { id: "fruit", name: "水果", icon: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 17c-6-5-17-2-16 10 1 10 8 17 16 14 8 3 15-4 16-14 1-12-10-15-16-10z" fill="currentColor"/><path d="M24 17c0-5 2-9 6-11" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/></svg>` },
+];
 ANIMALS.forEach(a => { a.kind = "animal"; });
 VEHICLES.forEach(v => { v.kind = "vehicle"; });
-const PICTURES = [...ANIMALS, ...VEHICLES];
+SCENERY.forEach(v => { v.kind = "scenery"; });
+FRUITS.forEach(v => { v.kind = "fruit"; });
+const PICTURES = [...ANIMALS, ...VEHICLES, ...SCENERY, ...FRUITS];
 
 /* ===== SVG 產生 ===== */
 const esc = v => String(v).replace(/"/g, "&quot;");
@@ -525,6 +701,7 @@ function decoSvg(an) {
     s += `<circle cx="${cx + rx * 0.35}" cy="${cy - ry * 0.38}" r="${Math.max(2.5, rx * 0.36)}" fill="#fff"/>`;
   }
   for (const d of an.lines) s += `<path d="${d}" fill="none" stroke="${LINE}" stroke-width="6" stroke-linecap="round"/>`;
+  for (const [cx, cy, rx, ry] of an.dots || []) s += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${LINE}"/>`;
   return s;
 }
 /* 顏色層：每個區塊一個形狀，可以點 */
@@ -620,11 +797,26 @@ let cur = null, st = null, tool = "fill", color = COLORS[0][1], big = true, undo
 /* ----- 首頁 ----- */
 const STAR = `<svg class="star" viewBox="0 0 100 100" aria-label="完成"><path d="M50 6l12.6 27.4 29.9 3.3-22.3 20.2 6.3 29.4L50 71.6 23.5 86.3l6.3-29.4L7.5 36.7l29.9-3.3z" fill="#ffd93d" stroke="#ffa62b" stroke-width="6" stroke-linejoin="round"/></svg>`;
 function renderHome() {
-  const kind = store.tab === "vehicle" ? "vehicle" : "animal";
-  document.querySelectorAll(".tab").forEach(t => {
-    t.classList.toggle("on", t.dataset.kind === kind);
-    t.setAttribute("aria-selected", t.dataset.kind === kind);
-  });
+  const kind = KINDS.some(k => k.id === store.tab) ? store.tab : "animal";
+  const tabs = $("tabs");
+  tabs.innerHTML = "";
+  for (const k of KINDS) {
+    const t = document.createElement("button");
+    t.className = "tab" + (k.id === kind ? " on" : "");
+    t.setAttribute("role", "tab");
+    t.setAttribute("aria-selected", k.id === kind);
+    t.setAttribute("aria-label", k.name);
+    t.innerHTML = k.icon + `<span>${k.name}</span>`;
+    t.addEventListener("click", () => {
+      if (store.tab === k.id) return;
+      store.tab = k.id;
+      save(true);
+      sndPick();
+      say(k.name);
+      renderHome();
+    });
+    tabs.appendChild(t);
+  }
   const box = $("cards");
   box.innerHTML = "";
   for (const an of PICTURES.filter(p => p.kind === kind)) {
@@ -641,14 +833,6 @@ function renderHome() {
   }
 }
 
-document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
-  if (store.tab === t.dataset.kind) return;
-  store.tab = t.dataset.kind;
-  save(true);
-  sndPick();
-  say(t.getAttribute("aria-label"));
-  renderHome();
-}));
 
 /* ----- 著色頁 ----- */
 function openAnimal(an) {
@@ -707,14 +891,15 @@ $("bSize").addEventListener("click", () => {
 });
 
 /* ----- 倒顏料 ----- */
-function isComplete() { return cur.parts.every((_, i) => st.fills[i] && st.fills[i] !== WHITE); }
+/* fills[i]：小朋友塗的顏色；null 代表還沒塗。白色也算塗過（雲、雪、西瓜皮本來就是白的） */
+function isComplete() { return cur.parts.every((_, i) => st.fills[i] != null); }
 function setFill(i, c, record = true) {
-  const prev = st.fills[i] || WHITE;
+  const prev = st.fills[i] ?? null;
   if (prev === c) return;
   if (record) undo.push({ t: "fill", i, prev });
   st.fills[i] = c;
   const el = fillSvg.querySelector(`[data-i="${i}"]`);
-  if (el) el.setAttribute("fill", c);
+  if (el) el.setAttribute("fill", c || WHITE);
   save();
 }
 function afterChange() {
@@ -729,7 +914,7 @@ fillSvg.addEventListener("pointerdown", e => {
   if (!el) return;
   e.preventDefault();
   const i = +el.dataset.i;
-  if ((st.fills[i] || WHITE) === color) return;
+  if ((st.fills[i] ?? null) === color) return;
   setFill(i, color);
   sndFill();
   sparkle(e.clientX, e.clientY);
@@ -802,9 +987,9 @@ function endDraw(e) {
   // 橡皮擦點一下：連底下那一塊的顏色也擦回白色
   if (tool === "erase" && !d.moved) {
     const el = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.dataset && x.dataset.i !== undefined && fillSvg.contains(x));
-    if (el && (st.fills[+el.dataset.i] || WHITE) !== WHITE) {
+    if (el && (st.fills[+el.dataset.i] ?? null) !== null) {
       undo.push({ t: "fill", i: +el.dataset.i, prev: st.fills[+el.dataset.i] });
-      setFill(+el.dataset.i, WHITE, false);
+      setFill(+el.dataset.i, null, false);
       undo.push({ t: "stroke" });
       undo.push({ t: "pair" });
       afterChange();
