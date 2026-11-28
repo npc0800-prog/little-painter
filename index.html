@@ -42,6 +42,15 @@
   .home-head h1 span:nth-child(1) { color: #ff6b6b; } .home-head h1 span:nth-child(2) { color: #ffa62b; }
   .home-head h1 span:nth-child(3) { color: #2bb673; } .home-head h1 span:nth-child(4) { color: #3a7bff; }
   .home-head p { margin: 6px 0 0; font-size: 18px; opacity: .7; }
+  .tabs { display: flex; justify-content: center; gap: 14px; margin: 0 auto 22px; flex-wrap: wrap; }
+  .tab {
+    display: inline-flex; align-items: center; gap: 10px; height: 64px; padding: 0 26px 0 18px; border: none; border-radius: 22px;
+    background: #fff; font-size: 22px; font-weight: 800; box-shadow: 0 5px 0 var(--soft), 0 8px 18px var(--shadow);
+    transition: transform .08s;
+  }
+  .tab svg { width: 38px; height: 38px; }
+  .tab:active { transform: translateY(3px); }
+  .tab.on { background: var(--accent); color: #fff; box-shadow: 0 5px 0 #d85a3c, 0 8px 18px var(--shadow); }
   .cards {
     display: grid; gap: 18px; max-width: 1000px; margin: 0 auto;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -144,8 +153,16 @@
   <div class="hub-row"><a class="hub" href="/" aria-label="回遊戲目錄"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2.5"/><rect x="13" y="3" width="8" height="8" rx="2.5"/><rect x="3" y="13" width="8" height="8" rx="2.5"/><rect x="13" y="13" width="8" height="8" rx="2.5"/></svg><span>遊戲目錄</span></a></div>
   <header class="home-head">
     <h1><span>小</span><span>小</span><span>畫</span><span>家</span></h1>
-    <p>選一隻動物，幫牠塗上顏色</p>
+    <p>選一張圖，幫它塗上顏色</p>
   </header>
+  <div class="tabs" role="tablist">
+    <button class="tab" data-kind="animal" role="tab" aria-label="動物">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><g fill="currentColor"><ellipse cx="24" cy="32" rx="11" ry="9"/><ellipse cx="11" cy="21" rx="5" ry="6"/><ellipse cx="37" cy="21" rx="5" ry="6"/><ellipse cx="18" cy="11" rx="5" ry="6"/><ellipse cx="30" cy="11" rx="5" ry="6"/></g></svg><span>動物</span>
+    </button>
+    <button class="tab" data-kind="vehicle" role="tab" aria-label="交通工具">
+      <svg viewBox="0 0 48 48" aria-hidden="true" fill="currentColor"><path d="M13 22l5-9h12l5 9h4a4 4 0 0 1 4 4v8H5v-8a4 4 0 0 1 4-4z"/><circle cx="14" cy="35" r="5" fill="#fff" stroke="currentColor" stroke-width="3"/><circle cx="34" cy="35" r="5" fill="#fff" stroke="currentColor" stroke-width="3"/></svg><span>交通工具</span>
+    </button>
+  </div>
   <div class="cards" id="cards"></div>
 </section>
 
@@ -366,6 +383,131 @@ const ANIMALS = [
     lines: ["M330 252 Q341 259 354 250"] },
 ];
 
+/* ===== 交通工具 ===== */
+function cloud(cx, cy, k) {                    // 雲：底部平的、上面三個圓弧
+  const f = v => (v * k).toFixed(1);
+  return `M${(cx - 42 * k).toFixed(1)} ${cy} a${f(20)} ${f(20)} 0 0 1 ${f(26)} ${f(-20)} a${f(26)} ${f(26)} 0 0 1 ${f(46)} ${f(-6)} a${f(20)} ${f(20)} 0 0 1 ${f(12)} ${f(26)} Z`;
+}
+function starPts(cx, cy, r) {                  // 五角星
+  const pts = [];
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r;
+    pts.push(`${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`);
+  }
+  return pts.join(" ");
+}
+const VEHICLES = [
+  { id: "car", name: "汽車",
+    parts: [
+      P("M110 205 L150 128 L270 128 L322 205 Z"),             // 車頂
+      G("130,200 160,144 200,144 200,200"), G("214,200 214,144 262,144 298,200"),   // 車窗
+      R(48, 198, 304, 92, 30),                               // 車身
+      E(336, 232, 10, 15), R(52, 222, 14, 24, 5),            // 車燈
+      C(120, 292, 42), C(290, 292, 42),                      // 輪子
+      C(120, 292, 18), C(290, 292, 18),                      // 輪框
+    ],
+    eyes: [], lines: ["M207 206 L207 282", "M222 232 L244 232", "M92 232 L114 232"] },
+
+  { id: "bus", name: "公車",
+    parts: [
+      R(130, 88, 140, 30, 10),                               // 路線牌
+      R(40, 110, 322, 190, 28),                              // 車身
+      R(62, 136, 56, 60, 10), R(130, 136, 56, 60, 10), R(198, 136, 56, 60, 10),   // 窗戶
+      R(270, 136, 64, 132, 10),                              // 車門
+      R(44, 214, 214, 20, 4),                                // 彩色條紋
+      E(350, 250, 7, 14),                                    // 車燈
+      C(110, 300, 38), C(290, 300, 38),                      // 輪子
+      C(110, 300, 16), C(290, 300, 16),
+    ],
+    eyes: [], lines: ["M302 140 L302 264"] },
+
+  { id: "train", name: "火車",
+    parts: [
+      C(118, 54, 20), C(152, 32, 15), C(184, 18, 10),        // 煙
+      R(92, 92, 40, 64, 6), R(82, 80, 60, 20, 8),            // 煙囪
+      R(226, 86, 136, 24, 10),                               // 屋頂
+      R(60, 150, 190, 100, 30),                              // 鍋爐
+      R(238, 104, 112, 146, 14),                             // 車廂
+      R(260, 124, 68, 52, 10),                               // 窗戶
+      E(62, 200, 22, 48),                                    // 車頭
+      G("50,246 16,294 72,294 72,246"),                      // 排障器
+      R(48, 246, 312, 26, 8),                                // 底盤
+      C(112, 292, 30), C(180, 292, 30), C(286, 286, 40),     // 輪子
+      C(112, 292, 12), C(180, 292, 12), C(286, 286, 16),
+    ],
+    eyes: [], lines: ["M122 154 L122 246", "M186 154 L186 246"] },
+
+  { id: "plane", name: "飛機",
+    parts: [
+      P(cloud(84, 344, 1)), P(cloud(318, 92, 0.8)),          // 雲
+      P("M74 192 L42 104 L96 104 L138 186 Z"),               // 尾翼
+      P("M204 196 L262 140 L292 140 L254 202 Z"),            // 後面的機翼
+      P("M60 210 C60 184 88 172 120 172 L300 172 C350 172 376 196 376 214 C376 234 350 250 300 250 L110 250 C80 250 60 236 60 210 Z"),   // 機身
+      P("M66 228 L374 228 C368 240 350 250 300 250 L110 250 C88 250 72 242 66 228 Z"),   // 機身下緣
+      C(140, 202, 12), C(180, 202, 12), C(220, 202, 12), C(260, 202, 12),   // 窗戶
+      P("M316 184 C338 186 354 198 360 210 L316 210 Z"),     // 駕駛艙
+      P("M168 222 L240 222 L202 322 L164 322 Z"),            // 前面的機翼
+    ],
+    eyes: [], lines: [] },
+
+  { id: "boat", name: "帆船",
+    parts: [
+      C(330, 82, 30),                                        // 太陽
+      P("M205 62 L205 248 L334 248 Z"),                      // 大帆
+      P("M193 94 L193 248 L98 248 Z"),                       // 小帆
+      P("M205 46 L252 58 L205 70 Z"),                        // 旗子
+      R(193, 44, 12, 214, 4),                                // 桅桿
+      P("M48 256 L352 256 L310 320 L90 320 Z"),              // 船身
+      P("M60 270 L340 270 L332 284 L68 284 Z"),              // 船身條紋
+      C(150, 300, 9), C(200, 300, 9), C(250, 300, 9),        // 圓窗
+      P("M0 328 Q25 312 50 328 T100 328 T150 328 T200 328 T250 328 T300 328 T350 328 T400 328 L400 400 L0 400 Z"),   // 海浪
+    ],
+    eyes: [], lines: [] },
+
+  { id: "firetruck", name: "消防車",
+    parts: [
+      R(64, 92, 224, 24, 6),                                 // 雲梯
+      R(286, 126, 32, 24, 6),                                // 警示燈
+      R(40, 130, 232, 150, 16),                              // 後車身
+      P("M268 280 L268 148 L322 148 L366 212 L366 280 Z"),   // 車頭
+      P("M282 162 L316 162 L350 210 L282 210 Z"),            // 車窗
+      R(60, 158, 60, 92, 8), R(134, 158, 60, 92, 8), R(208, 158, 50, 92, 8),   // 置物門
+      R(352, 248, 24, 32, 6),                                // 保險桿
+      C(112, 290, 38), C(300, 290, 38),                      // 輪子
+      C(112, 290, 16), C(300, 290, 16),
+    ],
+    eyes: [], lines: ["M96 94 L96 114", "M128 94 L128 114", "M160 94 L160 114", "M192 94 L192 114", "M224 94 L224 114", "M256 94 L256 114", "M292 232 L310 232"] },
+
+  { id: "heli", name: "直升機",
+    parts: [
+      P("M76 176 L214 184 L214 214 L76 200 Z"),              // 尾巴
+      E(74, 188, 11, 36),                                    // 尾翼螺旋槳
+      R(240, 258, 10, 34, 3), R(326, 258, 10, 34, 3),        // 支架
+      R(198, 288, 184, 14, 7),                               // 起落架
+      R(276, 92, 14, 34, 4),                                 // 主軸
+      R(110, 78, 236, 18, 9),                                // 主旋翼
+      E(286, 192, 86, 72),                                   // 機身
+      P("M292 126 C332 130 356 160 362 192 L292 192 Z"),     // 擋風玻璃
+      R(226, 178, 46, 52, 8),                                // 艙門
+    ],
+    eyes: [], lines: [] },
+
+  { id: "rocket", name: "火箭",
+    parts: [
+      P("M164 296 Q200 392 236 296 Z"), P("M182 296 Q200 352 218 296 Z"),   // 火焰
+      P("M154 224 L104 302 L152 292 Z"), P("M246 224 L296 302 L248 292 Z"), // 側翼
+      P("M200 36 C252 78 262 160 250 300 L150 300 C138 160 148 78 200 36 Z"), // 機身
+      P("M200 36 C228 58 244 88 250 118 L150 118 C156 88 172 58 200 36 Z"),  // 頭
+      R(148, 244, 104, 22, 4),                               // 條紋
+      C(200, 180, 30), C(200, 180, 18),                      // 窗戶
+      G(starPts(70, 80, 22)), G(starPts(330, 150, 18)), G(starPts(76, 230, 14)),   // 星星
+    ],
+    eyes: [], lines: [] },
+];
+ANIMALS.forEach(a => { a.kind = "animal"; });
+VEHICLES.forEach(v => { v.kind = "vehicle"; });
+const PICTURES = [...ANIMALS, ...VEHICLES];
+
 /* ===== SVG 產生 ===== */
 const esc = v => String(v).replace(/"/g, "&quot;");
 const attrs = o => Object.entries(o).map(([k, v]) => `${k}="${esc(v)}"`).join(" ");
@@ -478,9 +620,14 @@ let cur = null, st = null, tool = "fill", color = COLORS[0][1], big = true, undo
 /* ----- 首頁 ----- */
 const STAR = `<svg class="star" viewBox="0 0 100 100" aria-label="完成"><path d="M50 6l12.6 27.4 29.9 3.3-22.3 20.2 6.3 29.4L50 71.6 23.5 86.3l6.3-29.4L7.5 36.7l29.9-3.3z" fill="#ffd93d" stroke="#ffa62b" stroke-width="6" stroke-linejoin="round"/></svg>`;
 function renderHome() {
+  const kind = store.tab === "vehicle" ? "vehicle" : "animal";
+  document.querySelectorAll(".tab").forEach(t => {
+    t.classList.toggle("on", t.dataset.kind === kind);
+    t.setAttribute("aria-selected", t.dataset.kind === kind);
+  });
   const box = $("cards");
   box.innerHTML = "";
-  for (const an of ANIMALS) {
+  for (const an of PICTURES.filter(p => p.kind === kind)) {
     const s = store.animals[an.id];
     const b = document.createElement("button");
     b.className = "card";
@@ -493,6 +640,15 @@ function renderHome() {
     box.appendChild(b);
   }
 }
+
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+  if (store.tab === t.dataset.kind) return;
+  store.tab = t.dataset.kind;
+  save(true);
+  sndPick();
+  say(t.getAttribute("aria-label"));
+  renderHome();
+}));
 
 /* ----- 著色頁 ----- */
 function openAnimal(an) {
