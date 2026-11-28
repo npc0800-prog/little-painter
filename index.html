@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="小小畫家">
+<meta name="theme-color" content="#fff4e0">
+<title>小小畫家</title>
+<style>
+  /* 版面：首頁是動物卡片；著色頁 = 上方工具列、中間正方形畫紙、顏料盤（直放在下面、橫放在右邊）
+     刻意只做一種明亮的「畫室」配色，給小朋友用，不跟隨深色模式 */
+  :root {
+    --paper: #fff4e0;       /* 背景：圖畫紙的米黃 */
+    --ink: #3a2e2a;         /* 文字、線條：深咖啡 */
+    --card: #ffffff;
+    --soft: #ffe3b8;        /* 按鈕底色 */
+    --accent: #ff7a59;      /* 選取中的工具 */
+    --shadow: rgba(140, 80, 20, .18);
+    --font: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--paper); color: var(--ink); font-family: var(--font);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    overscroll-behavior: none; touch-action: manipulation; overflow: hidden;
+  }
+  [hidden] { display: none !important; }
+  button { font-family: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
+
+  /* ---------- 首頁 ---------- */
+  #home {
+    height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding-block: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom));
+    padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right));
+  }
+  .home-head { text-align: center; margin: 8px 0 22px; }
+  .home-head h1 { margin: 0; font-size: clamp(34px, 6vw, 56px); letter-spacing: .08em; font-weight: 800; }
+  .home-head h1 span:nth-child(1) { color: #ff6b6b; } .home-head h1 span:nth-child(2) { color: #ffa62b; }
+  .home-head h1 span:nth-child(3) { color: #2bb673; } .home-head h1 span:nth-child(4) { color: #3a7bff; }
+  .home-head p { margin: 6px 0 0; font-size: 18px; opacity: .7; }
+  .cards {
+    display: grid; gap: 18px; max-width: 1000px; margin: 0 auto;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  .card {
+    position: relative; border: none; border-radius: 28px; padding: 12px 12px 10px; background: var(--card);
+    box-shadow: 0 6px 0 var(--soft), 0 10px 24px var(--shadow); display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: transform .1s;
+  }
+  .card:active { transform: translateY(4px) scale(.98); box-shadow: 0 2px 0 var(--soft), 0 4px 10px var(--shadow); }
+  .card .thumb { width: 100%; aspect-ratio: 1; display: block; border-radius: 18px; }
+  .card .name { font-size: 22px; font-weight: 700; }
+  .card .star { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; }
+
+  /* ---------- 著色頁 ---------- */
+  #paint {
+    height: 100%; display: grid; gap: 12px;
+    grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "bar" "pic" "pal";
+    padding-block: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-bottom));
+    padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .bar { grid-area: bar; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .group { display: flex; gap: 8px; align-items: center; background: rgba(255, 255, 255, .6); padding: 6px; border-radius: 22px; }
+  .btn {
+    width: 58px; height: 58px; border: none; border-radius: 18px; background: var(--soft);
+    display: grid; place-items: center; padding: 0; box-shadow: 0 4px 0 #f0c890; transition: transform .08s;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #f0c890; }
+  .btn.on { background: var(--accent); box-shadow: 0 4px 0 #d85a3c; color: #fff; }
+  .btn svg { width: 34px; height: 34px; }
+  .btn.small { width: 48px; height: 48px; }
+  .btn.small svg { width: 26px; height: 26px; }
+
+  .pic { grid-area: pic; container-type: size; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .square {
+    position: relative; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh);
+    background: #fff; border-radius: 28px; overflow: hidden; touch-action: none;
+    box-shadow: 0 8px 0 var(--soft), 0 14px 32px var(--shadow);
+  }
+  .square > svg, .square > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #lineSvg { pointer-events: none; }
+  #crayon { pointer-events: none; }
+  #paint.drawing #crayon { pointer-events: auto; }
+
+  .palette {
+    grid-area: pal; display: grid; gap: 10px; justify-content: center;
+    grid-template-columns: repeat(7, minmax(40px, 66px));
+  }
+  .swatch {
+    aspect-ratio: 1; width: 100%; border-radius: 50%; border: 5px solid #fff; padding: 0;
+    box-shadow: 0 4px 10px var(--shadow); transition: transform .12s;
+  }
+  .swatch.on { transform: scale(1.14); border-color: var(--ink); }
+  .swatch.white { box-shadow: 0 4px 10px var(--shadow), inset 0 0 0 2px #e8dcc8; }
+
+  @media (orientation: landscape) and (min-width: 700px) {
+    #paint { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "bar bar" "pic pal"; }
+    .palette { grid-template-columns: repeat(2, 66px); align-content: center; }
+  }
+  @media (max-width: 480px) {
+    .btn { width: 46px; height: 46px; border-radius: 14px; }
+    .btn svg { width: 28px; height: 28px; }
+    .btn.small { width: 40px; height: 40px; }
+    .bar { gap: 6px; }
+    .group { padding: 4px; gap: 5px; }
+  }
+
+  /* ---------- 稱讚、確認 ---------- */
+  .overlay {
+    position: fixed; inset: 0; display: grid; place-items: center; background: rgba(255, 244, 224, .82);
+    z-index: 20; animation: fade .2s ease-out;
+  }
+  .cheer { text-align: center; animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); }
+  .cheer svg { width: min(46vw, 260px); height: auto; }
+  .cheer div { font-size: clamp(44px, 9vw, 80px); font-weight: 800; color: #ff6b6b; letter-spacing: .1em; }
+  .confirm { background: #fff; border-radius: 32px; padding: 26px 30px; box-shadow: 0 14px 40px var(--shadow); text-align: center; }
+  .confirm .q { width: 120px; height: 120px; margin: 0 auto 18px; display: block; }
+  .confirm .row { display: flex; gap: 26px; justify-content: center; }
+  .confirm .btn { width: 92px; height: 92px; border-radius: 28px; }
+  .confirm .btn svg { width: 52px; height: 52px; }
+  .confirm .yes { background: #ff6b6b; box-shadow: 0 5px 0 #d24c4c; color: #fff; }
+  #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
+  @keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes fade { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<section id="home">
+  <header class="home-head">
+    <h1><span>小</span><span>小</span><span>畫</span><span>家</span></h1>
+    <p>選一隻動物，幫牠塗上顏色</p>
+  </header>
+  <div class="cards" id="cards"></div>
+</section>
+
+<section id="paint" hidden>
+  <div class="bar">
+    <div class="group">
+      <button class="btn" id="bHome" aria-label="回首頁">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
+      </button>
+    </div>
+    <div class="group" role="group" aria-label="工具">
+      <button class="btn on" data-tool="fill" aria-label="倒顏料">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11 12 4l7 7-7 7z"/><path d="M5 11h14"/><path d="M20 15c0 1.5-1 3-2 3s-2-1.5-2-3c0-1 2-3.5 2-3.5s2 2.5 2 3.5z" fill="currentColor"/></svg>
+      </button>
+      <button class="btn" data-tool="draw" aria-label="蠟筆">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l5 5L9 20H4v-5z"/><path d="M13.5 5.5l5 5"/><path d="M4 15l5 5"/></svg>
+      </button>
+      <button class="btn" data-tool="erase" aria-label="橡皮擦">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20h12"/><path d="M4.5 15.5 14 6l5 5-8.5 8.5H7z"/><path d="M9.5 10.5l5 5"/></svg>
+      </button>
+      <button class="btn small" id="bSize" aria-label="筆的粗細" hidden>
+        <svg viewBox="0 0 24 24"><circle id="sizeDot" cx="12" cy="12" r="7" fill="currentColor"/></svg>
+      </button>
+    </div>
+    <div class="group">
+      <button class="btn" id="bUndo" aria-label="上一步">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>
+      </button>
+      <button class="btn" id="bClear" aria-label="全部擦掉">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>
+      </button>
+      <button class="btn" id="bSave" aria-label="存到相簿">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>
+      </button>
+      <button class="btn" id="bVoice" aria-label="說話開關">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path id="voiceWave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path id="voiceOff" d="M16 9l5 6M21 9l-5 6" hidden/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="pic">
+    <div class="square" id="square">
+      <svg id="fillSvg" viewBox="0 0 400 400" aria-label="著色畫"></svg>
+      <canvas id="crayon"></canvas>
+      <svg id="lineSvg" viewBox="0 0 400 400" aria-hidden="true"></svg>
+    </div>
+  </div>
+  <div class="palette" id="palette" role="group" aria-label="顏色"></div>
+</section>
+
+<div class="overlay" id="cheer" hidden>
+  <div class="cheer">
+    <svg viewBox="0 0 100 100"><path d="M50 6l12.6 27.4 29.9 3.3-22.3 20.2 6.3 29.4L50 71.6 23.5 86.3l6.3-29.4L7.5 36.7l29.9-3.3z" fill="#ffd93d" stroke="#ffa62b" stroke-width="4" stroke-linejoin="round"/><circle cx="40" cy="46" r="4" fill="#3a2e2a"/><circle cx="60" cy="46" r="4" fill="#3a2e2a"/><path d="M41 58q9 8 18 0" fill="none" stroke="#3a2e2a" stroke-width="3.5" stroke-linecap="round"/></svg>
+    <div>好棒！</div>
+  </div>
+</div>
+
+<div class="overlay" id="confirm" hidden>
+  <div class="confirm">
+    <svg class="q" viewBox="0 0 24 24" fill="none" stroke="#3a2e2a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>
+    <div class="row">
+      <button class="btn" id="bNo" aria-label="不要">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <button class="btn yes" id="bYes" aria-label="全部擦掉">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<canvas id="confetti"></canvas>
+
+<script>
+"use strict";
+
+/* ===== 顏料 ===== */
+const COLORS = [
+  ["紅色", "#ff4d4d"], ["橘色", "#ff9f1c"], ["黃色", "#ffd93d"], ["淺綠色", "#a3e048"], ["綠色", "#2bb673"],
+  ["天空藍", "#5ad1f5"], ["藍色", "#3a7bff"], ["紫色", "#a066e8"], ["粉紅色", "#ff8fb8"], ["膚色", "#ffd3b0"],
+  ["咖啡色", "#a8693a"], ["灰色", "#a3adb8"], ["黑色", "#3a3a3a"], ["白色", "#ffffff"],
+];
+const WHITE = "#ffffff", LINE = "#3a2e2a";
+
+/* ===== 動物線稿（viewBox 400×400）=====
+ * parts：可以塗色的區塊，依序由後往前畫
+ * eyes：[cx, cy, rx, ry]，固定的黑眼睛加亮點
+ * lines：嘴巴、鬍鬚等線條 */
+const E = (cx, cy, rx, ry, rot) => ["ellipse", rot ? { cx, cy, rx, ry, transform: `rotate(${rot} ${cx} ${cy})` } : { cx, cy, rx, ry }];
+const C = (cx, cy, r) => ["circle", { cx, cy, r }];
+const P = d => ["path", { d }];
+const G = points => ["polygon", { points }];
+const R = (x, y, width, height, rx) => ["rect", { x, y, width, height, rx }];
+function scallop(cx, cy, r, n, bump) {        // 獅子的鬃毛：一圈花瓣狀的波浪
+  let d = "";
+  for (let i = 0; i <= n; i++) {
+    const a = i / n * Math.PI * 2 - Math.PI / 2, x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+    if (i === 0) { d = `M${x.toFixed(1)} ${y.toFixed(1)}`; continue; }
+    const m = (i - 0.5) / n * Math.PI * 2 - Math.PI / 2;
+    d += ` Q${(cx + (r + bump) * Math.cos(m)).toFixed(1)} ${(cy + (r + bump) * Math.sin(m)).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+  }
+  return d + "Z";
+}
+
+const ANIMALS = [
+  { id: "cat", name: "小貓",
+    parts: [
+      P("M282 318 C345 318 368 262 345 228 C336 214 318 222 325 236 C342 266 328 296 278 296 Z"),   // 尾巴
+      E(200, 300, 95, 75),                                   // 身體
+      E(200, 318, 50, 45),                                   // 肚子
+      E(160, 372, 28, 15), E(240, 372, 28, 15),              // 腳
+      G("122,125 128,45 185,92"), G("278,125 272,45 215,92"),// 耳朵
+      G("136,108 140,66 172,93"), G("264,108 260,66 228,93"),// 耳朵裡面
+      C(200, 165, 88),                                       // 頭
+      P("M190 182 L210 182 L200 194 Z"),                     // 鼻子
+    ],
+    eyes: [[166, 155, 10, 14], [234, 155, 10, 14]],
+    lines: ["M200 194 Q200 206 188 209", "M200 194 Q200 206 212 209", "M152 184 L112 177", "M152 195 L110 199", "M248 184 L288 177", "M248 195 L290 199"] },
+
+  { id: "dog", name: "小狗",
+    parts: [
+      P("M288 292 C328 272 345 236 330 226 C318 218 310 240 298 255 C291 264 284 270 278 276 Z"),   // 尾巴
+      E(200, 302, 100, 78),                                  // 身體
+      P("M128 232 Q200 268 272 232 L268 252 Q200 290 132 252 Z"), // 項圈
+      E(160, 372, 30, 17), E(240, 372, 30, 17),              // 腳
+      C(200, 160, 85),                                       // 頭
+      P("M130 104 C94 110 84 170 100 215 C110 236 136 226 139 200 C143 170 146 130 130 104 Z"),     // 耳朵
+      P("M270 104 C306 110 316 170 300 215 C290 236 264 226 261 200 C257 170 254 130 270 104 Z"),
+      E(236, 148, 25, 23),                                   // 眼睛旁的斑點
+      E(200, 198, 46, 34),                                   // 嘴巴
+      E(200, 182, 16, 11),                                   // 鼻子
+    ],
+    eyes: [[168, 150, 10, 11], [232, 150, 10, 11]],
+    lines: ["M200 193 L200 207", "M200 207 Q189 217 179 208", "M200 207 Q211 217 221 208"] },
+
+  { id: "rabbit", name: "小兔子",
+    parts: [
+      C(284, 332, 22),                                       // 尾巴
+      E(200, 305, 88, 75),                                   // 身體
+      E(200, 320, 50, 46),                                   // 肚子
+      E(160, 372, 32, 15), E(240, 372, 32, 15),              // 腳
+      E(168, 80, 24, 68, -12), E(232, 80, 24, 68, 12),       // 耳朵
+      E(168, 84, 11, 50, -12), E(232, 84, 11, 50, 12),       // 耳朵裡面
+      C(200, 180, 76),                                       // 頭
+      C(160, 202, 14), C(240, 202, 14),                      // 臉頰
+      E(200, 192, 10, 7),                                    // 鼻子
+    ],
+    eyes: [[172, 170, 9, 12], [228, 170, 9, 12]],
+    lines: ["M200 199 L200 209", "M200 209 Q192 216 186 211", "M200 209 Q208 216 214 211"] },
+
+  { id: "chick", name: "小雞",
+    parts: [
+      P("M186 124 C178 96 194 84 200 102 C205 80 224 90 214 124 Z"),   // 頭上的毛
+      E(200, 222, 118, 112),                                 // 身體
+      E(200, 264, 62, 45),                                   // 肚子
+      P("M92 216 C62 206 56 252 76 274 C90 288 112 282 118 262 Z"),     // 翅膀
+      P("M308 216 C338 206 344 252 324 274 C310 288 288 282 282 262 Z"),
+      C(148, 214, 14), C(252, 214, 14),                      // 臉頰
+      P("M184 206 L216 206 L200 228 Z"),                     // 嘴
+      P("M95 300 L120 280 L145 305 L170 280 L200 305 L230 280 L255 305 L280 280 L305 300 C300 360 260 385 200 385 C140 385 100 360 95 300 Z"), // 蛋殼
+    ],
+    eyes: [[166, 182, 11, 13], [234, 182, 11, 13]],
+    lines: [] },
+
+  { id: "fish", name: "小魚",
+    parts: [
+      P("M285 200 L365 140 C352 180 352 220 365 260 Z"),     // 尾巴
+      P("M140 136 C165 86 235 86 255 141 Z"),                // 背鰭
+      P("M165 268 C180 305 215 305 228 270 Z"),              // 腹鰭
+      E(190, 200, 115, 78),                                  // 身體
+      E(178, 200, 13, 64), E(232, 200, 13, 56),              // 花紋
+      C(132, 226, 12),                                       // 臉頰
+      C(60, 108, 13), C(88, 66, 9), C(48, 58, 6),            // 泡泡
+    ],
+    eyes: [[118, 186, 9, 10]],
+    eyeWhite: [118, 188, 18],
+    lines: ["M80 212 Q90 222 102 214"] },
+
+  { id: "elephant", name: "大象",
+    parts: [
+      E(200, 305, 95, 68),                                   // 身體
+      R(135, 320, 45, 58, 14), R(220, 320, 45, 58, 14),      // 腳
+      E(110, 165, 72, 82), E(290, 165, 72, 82),              // 耳朵
+      E(116, 168, 46, 56), E(284, 168, 46, 56),              // 耳朵裡面
+      E(200, 170, 80, 78),                                   // 頭
+      P("M182 215 C178 265 176 300 158 318 C150 327 158 340 170 333 C196 316 220 280 218 215 Z"), // 鼻子
+      C(160, 196, 13), C(240, 196, 13),                      // 臉頰
+    ],
+    eyes: [[168, 150, 9, 12], [232, 150, 9, 12]],
+    lines: [] },
+
+  { id: "lion", name: "獅子",
+    parts: [
+      P("M278 320 C320 320 340 300 345 270 L355 272 C350 310 325 336 280 338 Z"),   // 尾巴
+      C(354, 262, 16),                                       // 尾巴的毛
+      E(200, 318, 85, 60),                                   // 身體
+      E(160, 372, 30, 16), E(240, 372, 30, 16),              // 腳
+      P(scallop(200, 172, 105, 12, 38)),                     // 鬃毛
+      C(140, 112, 24), C(260, 112, 24),                      // 耳朵
+      C(200, 180, 78),                                       // 臉
+      E(182, 214, 26, 20), E(218, 214, 26, 20),              // 嘴巴兩側
+      P("M186 192 L214 192 L200 207 Z"),                     // 鼻子
+    ],
+    eyes: [[172, 166, 9, 12], [228, 166, 9, 12]],
+    lines: ["M200 207 L200 220"] },
+
+  { id: "turtle", name: "烏龜",
+    parts: [
+      P("M72 278 L36 292 L74 296 Z"),                        // 尾巴
+      C(338, 236, 36),                                       // 頭
+      E(125, 306, 27, 27), E(275, 306, 27, 27),              // 腳
+      P("M75 285 C75 150 325 150 325 285 Z"),                // 殼
+      G("172,206 228,206 254,244 228,280 172,280 146,244"),  // 殼上的花紋
+      G("96,276 104,236 136,224 150,246 138,280"),
+      G("304,276 296,236 264,224 250,246 262,280"),
+      R(64, 274, 272, 24, 12),                               // 殼的邊
+    ],
+    eyes: [[348, 228, 7, 9]],
+    lines: ["M330 252 Q341 259 354 250"] },
+];
+
+/* ===== SVG 產生 ===== */
+const esc = v => String(v).replace(/"/g, "&quot;");
+const attrs = o => Object.entries(o).map(([k, v]) => `${k}="${esc(v)}"`).join(" ");
+const shape = ([tag, a], extra = "") => `<${tag} ${attrs(a)} ${extra}/>`;
+let uidN = 0;
+
+function decoSvg(an) {
+  let s = "";
+  if (an.eyeWhite) {
+    const [x, y, r] = an.eyeWhite;
+    s += `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${LINE}" stroke-width="6"/>`;
+  }
+  for (const [cx, cy, rx, ry] of an.eyes) {
+    s += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${LINE}"/>`;
+    s += `<circle cx="${cx + rx * 0.35}" cy="${cy - ry * 0.38}" r="${Math.max(2.5, rx * 0.36)}" fill="#fff"/>`;
+  }
+  for (const d of an.lines) s += `<path d="${d}" fill="none" stroke="${LINE}" stroke-width="6" stroke-linecap="round"/>`;
+  return s;
+}
+/* 顏色層：每個區塊一個形狀，可以點 */
+function fillMarkup(an, fills) {
+  return an.parts.map((p, i) => shape(p, `data-i="${i}" fill="${fills[i] || WHITE}"`)).join("");
+}
+/* 線條層：每個區塊的外框被「後面畫的區塊」遮住的部分要藏起來，所以用 mask。
+ * 這樣蠟筆可以畫在顏色上面、線條下面，圖不會被畫亂 */
+function lineMarkup(an) {
+  const u = "m" + (++uidN) + "_";
+  let defs = "", body = "";
+  an.parts.forEach((p, k) => {
+    const later = an.parts.slice(k + 1);
+    if (later.length) {
+      defs += `<mask id="${u}${k}" maskUnits="userSpaceOnUse" x="-50" y="-50" width="500" height="500">` +
+              `<rect x="-50" y="-50" width="500" height="500" fill="#fff"/>${later.map(t => shape(t, 'fill="#000"')).join("")}</mask>`;
+      body += shape(p, `fill="none" mask="url(#${u}${k})"`);
+    } else {
+      body += shape(p, 'fill="none"');
+    }
+  });
+  return `<defs>${defs}</defs><g stroke="${LINE}" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">${body}</g>${decoSvg(an)}`;
+}
+/* 縮圖用：照順序直接畫（填色 + 外框） */
+function plainMarkup(an, fills) {
+  return an.parts.map((p, i) => shape(p, `fill="${fills[i] || WHITE}" stroke="${LINE}" stroke-width="7" stroke-linejoin="round"`)).join("") + decoSvg(an);
+}
+
+/* ===== 存檔 ===== */
+const KEY = "little-painter-v1";
+let store = { animals: {}, voice: true };
+try { Object.assign(store, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* 沒有或壞掉就重來 */ }
+let saveTimer = 0;
+function save(now) {
+  clearTimeout(saveTimer);
+  const run = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* 存不了也能玩 */ } };
+  if (now) run(); else saveTimer = setTimeout(run, 400);
+}
+function stateOf(id) {
+  if (!store.animals[id]) store.animals[id] = { fills: [], strokes: [], done: false, thumb: "" };
+  return store.animals[id];
+}
+
+/* ===== 聲音：效果音 + 說出顏色名稱 ===== */
+let ac = null;
+function audio() {
+  try {
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+  } catch (e) { ac = null; }
+  return ac;
+}
+function tone(notes) {
+  const a = audio();
+  if (!a) return;
+  let t = a.currentTime + 0.01;
+  for (const [f0, f1, dur, vol] of notes) {
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(a.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+    t += dur * 0.8;
+  }
+}
+const sndFill = () => tone([[520, 1040, 0.13, 0.25]]);
+const sndPick = () => tone([[880, 990, 0.07, 0.12]]);
+const sndCheer = () => tone([[523, 523, 0.14, 0.2], [659, 659, 0.14, 0.2], [784, 784, 0.14, 0.2], [1047, 1047, 0.35, 0.22]]);
+function say(text) {
+  if (!store.voice || !("speechSynthesis" in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "zh-TW";
+    u.rate = 0.9;
+    u.pitch = 1.15;
+    const v = speechSynthesis.getVoices().find(v => /zh[-_]TW/i.test(v.lang)) || speechSynthesis.getVoices().find(v => /^zh/i.test(v.lang));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) { /* 不支援語音就算了 */ }
+}
+
+/* ===== 畫面元素 ===== */
+const $ = id => document.getElementById(id);
+const home = $("home"), paint = $("paint"), fillSvg = $("fillSvg"), lineSvg = $("lineSvg"), crayon = $("crayon");
+const cctx = crayon.getContext("2d");
+let cur = null, st = null, tool = "fill", color = COLORS[0][1], big = true, undo = [];
+
+/* ----- 首頁 ----- */
+const STAR = `<svg class="star" viewBox="0 0 100 100" aria-label="完成"><path d="M50 6l12.6 27.4 29.9 3.3-22.3 20.2 6.3 29.4L50 71.6 23.5 86.3l6.3-29.4L7.5 36.7l29.9-3.3z" fill="#ffd93d" stroke="#ffa62b" stroke-width="6" stroke-linejoin="round"/></svg>`;
+function renderHome() {
+  const box = $("cards");
+  box.innerHTML = "";
+  for (const an of ANIMALS) {
+    const s = store.animals[an.id];
+    const b = document.createElement("button");
+    b.className = "card";
+    b.setAttribute("aria-label", an.name);
+    b.innerHTML = (s && s.thumb ? `<img class="thumb" alt="" src="${s.thumb}">`
+                               : `<svg class="thumb" viewBox="0 0 400 400">${plainMarkup(an, s ? s.fills : [])}</svg>`) +
+                  `<span class="name"></span>` + (s && s.done ? STAR : "");
+    b.querySelector(".name").textContent = an.name;
+    b.addEventListener("click", () => openAnimal(an));
+    box.appendChild(b);
+  }
+}
+
+/* ----- 著色頁 ----- */
+function openAnimal(an) {
+  audio();
+  cur = an;
+  st = stateOf(an.id);
+  undo = [];
+  fillSvg.innerHTML = fillMarkup(an, st.fills);
+  lineSvg.innerHTML = lineMarkup(an);
+  home.hidden = true;
+  paint.hidden = false;
+  resizeCrayon();
+  say(an.name);
+}
+async function goHome() {
+  if (cur) {
+    try { st.thumb = (await composite(320)).toDataURL("image/jpeg", 0.85); } catch (e) { /* 沒縮圖就用線稿 */ }
+    save(true);
+  }
+  cur = null;
+  paint.hidden = true;
+  home.hidden = false;
+  renderHome();
+}
+
+function renderPalette() {
+  const box = $("palette");
+  box.innerHTML = "";
+  COLORS.forEach(([name, hex]) => {
+    const b = document.createElement("button");
+    b.className = "swatch" + (hex === color ? " on" : "") + (hex === WHITE ? " white" : "");
+    b.style.background = hex;
+    b.setAttribute("aria-label", name);
+    b.addEventListener("click", () => {
+      color = hex;
+      box.querySelectorAll(".swatch").forEach(x => x.classList.toggle("on", x === b));
+      sndPick();
+      say(name);
+      if (tool === "erase") setTool("fill");
+    });
+    box.appendChild(b);
+  });
+}
+
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === t));
+  paint.classList.toggle("drawing", t !== "fill");
+  $("bSize").hidden = t === "fill";
+}
+document.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => { setTool(b.dataset.tool); sndPick(); }));
+$("bSize").addEventListener("click", () => {
+  big = !big;
+  $("sizeDot").setAttribute("r", big ? 8 : 4);
+  sndPick();
+});
+
+/* ----- 倒顏料 ----- */
+function isComplete() { return cur.parts.every((_, i) => st.fills[i] && st.fills[i] !== WHITE); }
+function setFill(i, c, record = true) {
+  const prev = st.fills[i] || WHITE;
+  if (prev === c) return;
+  if (record) undo.push({ t: "fill", i, prev });
+  st.fills[i] = c;
+  const el = fillSvg.querySelector(`[data-i="${i}"]`);
+  if (el) el.setAttribute("fill", c);
+  save();
+}
+function afterChange() {
+  const done = isComplete();
+  if (done && !st.done) cheer();
+  st.done = done;
+  save();
+}
+fillSvg.addEventListener("pointerdown", e => {
+  if (tool !== "fill") return;
+  const el = e.target.closest("[data-i]");
+  if (!el) return;
+  e.preventDefault();
+  const i = +el.dataset.i;
+  if ((st.fills[i] || WHITE) === color) return;
+  setFill(i, color);
+  sndFill();
+  sparkle(e.clientX, e.clientY);
+  afterChange();
+});
+
+/* ----- 蠟筆、橡皮擦（筆畫存成 400×400 座標，換尺寸也清楚） ----- */
+function resizeCrayon() {
+  const r = crayon.getBoundingClientRect();
+  const px = Math.min(1600, Math.round(r.width * (window.devicePixelRatio || 1)));
+  if (px > 0 && crayon.width !== px) { crayon.width = crayon.height = px; }
+  redrawStrokes(cctx, crayon.width);
+}
+function strokeStyle(g, s, scale) {
+  g.globalCompositeOperation = s.c ? "source-over" : "destination-out";
+  g.strokeStyle = s.c || "#000";
+  g.lineWidth = s.w * scale;
+  g.lineCap = g.lineJoin = "round";
+}
+function drawStroke(g, s, scale) {
+  const p = s.p;
+  strokeStyle(g, s, scale);
+  g.beginPath();
+  g.moveTo(p[0] * scale, p[1] * scale);
+  if (p.length === 2) g.lineTo(p[0] * scale + 0.01, p[1] * scale);
+  for (let k = 2; k < p.length; k += 2) g.lineTo(p[k] * scale, p[k + 1] * scale);
+  g.stroke();
+}
+function redrawStrokes(g, size) {
+  g.clearRect(0, 0, size, size);
+  const scale = size / 400;
+  for (const s of st.strokes) drawStroke(g, s, scale);
+  g.globalCompositeOperation = "source-over";
+}
+let drawing = null;
+function toView(e) {
+  const r = crayon.getBoundingClientRect();
+  return [Math.round((e.clientX - r.left) / r.width * 4000) / 10, Math.round((e.clientY - r.top) / r.height * 4000) / 10];
+}
+crayon.addEventListener("pointerdown", e => {
+  if (tool === "fill" || drawing) return;
+  e.preventDefault();
+  audio();
+  crayon.setPointerCapture?.(e.pointerId);
+  const [x, y] = toView(e);
+  const s = { c: tool === "draw" ? color : null, w: tool === "erase" ? (big ? 34 : 18) : (big ? 22 : 10), p: [x, y] };
+  st.strokes.push(s);
+  drawing = { s, id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false };
+  drawStroke(cctx, s, crayon.width / 400);
+});
+crayon.addEventListener("pointermove", e => {
+  if (!drawing || e.pointerId !== drawing.id) return;
+  e.preventDefault();
+  const [x, y] = toView(e), p = drawing.s.p, n = p.length;
+  if (Math.hypot(x - p[n - 2], y - p[n - 1]) < 1.5) return;
+  if (Math.hypot(e.clientX - drawing.x0, e.clientY - drawing.y0) > 8) drawing.moved = true;
+  const scale = crayon.width / 400;
+  strokeStyle(cctx, drawing.s, scale);
+  cctx.beginPath();
+  cctx.moveTo(p[n - 2] * scale, p[n - 1] * scale);
+  cctx.lineTo(x * scale, y * scale);
+  cctx.stroke();
+  cctx.globalCompositeOperation = "source-over";
+  p.push(x, y);
+});
+function endDraw(e) {
+  if (!drawing || e.pointerId !== drawing.id) return;
+  const d = drawing;
+  drawing = null;
+  // 橡皮擦點一下：連底下那一塊的顏色也擦回白色
+  if (tool === "erase" && !d.moved) {
+    const el = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.dataset && x.dataset.i !== undefined && fillSvg.contains(x));
+    if (el && (st.fills[+el.dataset.i] || WHITE) !== WHITE) {
+      undo.push({ t: "fill", i: +el.dataset.i, prev: st.fills[+el.dataset.i] });
+      setFill(+el.dataset.i, WHITE, false);
+      undo.push({ t: "stroke" });
+      undo.push({ t: "pair" });
+      afterChange();
+      return;
+    }
+  }
+  undo.push({ t: "stroke" });
+  save();
+}
+crayon.addEventListener("pointerup", endDraw);
+crayon.addEventListener("pointercancel", endDraw);
+
+/* ----- 上一步、全部擦掉 ----- */
+function undoOne() {
+  const u = undo.pop();
+  if (!u) return false;
+  if (u.t === "pair") { undoOne(); undoOne(); return true; }
+  if (u.t === "fill") setFill(u.i, u.prev, false);
+  else if (u.t === "stroke") { st.strokes.pop(); redrawStrokes(cctx, crayon.width); }
+  else if (u.t === "clear") {
+    st.fills = u.fills; st.strokes = u.strokes;
+    fillSvg.innerHTML = fillMarkup(cur, st.fills);
+    redrawStrokes(cctx, crayon.width);
+  }
+  return true;
+}
+$("bUndo").addEventListener("click", () => {
+  if (undoOne()) { tone([[700, 420, 0.12, 0.18]]); st.done = isComplete(); save(); }
+});
+$("bClear").addEventListener("click", () => { $("confirm").hidden = false; sndPick(); });
+$("bNo").addEventListener("click", () => { $("confirm").hidden = true; });
+$("bYes").addEventListener("click", () => {
+  $("confirm").hidden = true;
+  undo.push({ t: "clear", fills: st.fills.slice(), strokes: st.strokes.slice() });
+  st.fills = [];
+  st.strokes = [];
+  st.done = false;
+  fillSvg.innerHTML = fillMarkup(cur, st.fills);
+  redrawStrokes(cctx, crayon.width);
+  tone([[900, 300, 0.3, 0.2]]);
+  save();
+});
+
+/* ----- 存成圖片 ----- */
+function svgImage(markup, size) {
+  return new Promise((ok, fail) => {
+    const img = new Image();
+    img.onload = () => ok(img);
+    img.onerror = fail;
+    img.src = "data:image/svg+xml;charset=utf-8," +
+      encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="${size}" height="${size}">${markup}</svg>`);
+  });
+}
+async function composite(size) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, size, size);
+  g.drawImage(await svgImage(fillMarkup(cur, st.fills), size), 0, 0, size, size);
+  const k = document.createElement("canvas");
+  k.width = k.height = size;
+  redrawStrokes(k.getContext("2d"), size);
+  g.drawImage(k, 0, 0);
+  g.drawImage(await svgImage(lineMarkup(cur), size), 0, 0, size, size);
+  return c;
+}
+$("bSave").addEventListener("click", async () => {
+  sndPick();
+  try {
+    const c = await composite(1200);
+    const blob = await new Promise(ok => c.toBlob(ok, "image/png"));
+    const file = new File([blob], `${cur.name}.png`, { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file] });        // iPad：選「儲存影像」就會存到照片
+    } else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+  } catch (e) { /* 使用者取消分享 */ }
+});
+
+/* ----- 說話開關 ----- */
+function renderVoice() {
+  $("voiceWave").toggleAttribute("hidden", !store.voice);
+  $("voiceOff").toggleAttribute("hidden", store.voice);
+  $("bVoice").classList.toggle("on", store.voice);
+}
+$("bVoice").addEventListener("click", () => {
+  store.voice = !store.voice;
+  renderVoice();
+  save();
+  if (store.voice) say("我會說話囉");
+  else if ("speechSynthesis" in window) speechSynthesis.cancel();
+});
+$("bHome").addEventListener("click", () => { sndPick(); goHome(); });
+
+/* ===== 特效：點一下的小星星、完成時的彩帶 ===== */
+const conf = $("confetti"), kctx = conf.getContext("2d");
+let bits = [], animating = false;
+function fitConfetti() {
+  const d = window.devicePixelRatio || 1;
+  conf.width = innerWidth * d;
+  conf.height = innerHeight * d;
+  kctx.setTransform(d, 0, 0, d, 0, 0);
+}
+function sparkle(x, y) {
+  for (let i = 0; i < 10; i++) {
+    const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 3;
+    bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0.05, life: 28, max: 28, c: color === WHITE ? "#ffd93d" : color, s: 5 + Math.random() * 4, star: true });
+  }
+  run();
+}
+function cheer() {
+  sndCheer();
+  say("好棒！全部塗好了！");
+  $("cheer").hidden = false;
+  const cols = COLORS.slice(0, 9).map(c => c[1]);
+  for (let i = 0; i < 140; i++) {
+    bits.push({ x: Math.random() * innerWidth, y: -20 - Math.random() * innerHeight * 0.5, vx: (Math.random() - 0.5) * 2, vy: 2 + Math.random() * 3,
+                g: 0.04, life: 160, max: 160, c: cols[i % cols.length], s: 7 + Math.random() * 6, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3 });
+  }
+  run();
+  clearTimeout(cheer.t);
+  cheer.t = setTimeout(() => { $("cheer").hidden = true; }, 2600);
+}
+$("cheer").addEventListener("click", () => { $("cheer").hidden = true; });
+function run() {
+  if (animating) return;
+  animating = true;
+  fitConfetti();
+  const step = () => {
+    kctx.clearRect(0, 0, innerWidth, innerHeight);
+    bits = bits.filter(b => b.life-- > 0);
+    for (const b of bits) {
+      b.vy += b.g; b.x += b.vx; b.y += b.vy;
+      kctx.globalAlpha = Math.min(1, b.life / 15);
+      kctx.fillStyle = b.c;
+      if (b.star) {
+        kctx.beginPath(); kctx.arc(b.x, b.y, b.s * (b.life / b.max), 0, Math.PI * 2); kctx.fill();
+      } else {
+        b.rot += b.vr;
+        kctx.save(); kctx.translate(b.x, b.y); kctx.rotate(b.rot); kctx.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2); kctx.restore();
+      }
+    }
+    kctx.globalAlpha = 1;
+    if (bits.length) requestAnimationFrame(step);
+    else { animating = false; kctx.clearRect(0, 0, innerWidth, innerHeight); }
+  };
+  requestAnimationFrame(step);
+}
+
+/* ===== 開始 ===== */
+addEventListener("resize", () => { if (cur) resizeCrayon(); });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(true); });
+if ("speechSynthesis" in window) speechSynthesis.getVoices();   // 先載入語音清單
+renderPalette();
+renderVoice();
+renderHome();
+</script>
+</body>
+</html>
