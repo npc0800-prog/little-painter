@@ -908,6 +908,7 @@ function setFill(i, c, record = true) {
 function afterChange() {
   const done = isComplete();
   if (done && !st.done) { cheer(); if (window.Buddy) Buddy.add(3); }
+  if (done && window.Buddy) Buddy.missionStep(1);
   st.done = done;
   save();
 }
@@ -1157,6 +1158,12 @@ if ("speechSynthesis" in window) speechSynthesis.getVoices();   // 先載入語�
 renderPalette();
 renderVoice();
 renderHome();
+/* ===== 從小雞城市來的任務 ===== */
+if (window.Buddy && Buddy.mission) {
+  const id = new URLSearchParams(location.search).get("pic");
+  const pic = PICTURES.find(p => p.id === id) || PICTURES[0];
+  Buddy.missionIntro(`把${pic.name}塗滿顏色`, () => openAnimal(pic), { chip: false });
+}
 </script>
 </body>
 </html>
